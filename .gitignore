@@ -1,0 +1,12 @@
+# Real config holds your tunnel URLs — never commit it.
+config.json
+
+# Runtime logs and caches
+*.log
+__pycache__/
+*.pyc
+
+# Token files and secrets — never commit these.
+*-Token.ps1
+*.token
+.env
