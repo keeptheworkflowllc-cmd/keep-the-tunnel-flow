@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<!-- Copyright © 2026 Josue Ivan Sanchez. All rights reserved. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeepTheTunnelFlow — MCP tunnels &amp; ports</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+         background: #f4f5f7; color: #1c2333; }
+  header { background: #1c2333; color: #fff; padding: 16px 20px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: #b9c0cf; font-size: 13px; }
+  .overall { display: inline-block; margin-top: 10px; padding: 4px 12px; border-radius: 999px;
+             font-weight: 600; font-size: 13px; background: #2e7d32; color: #fff; }
+  .overall.down { background: #c62828; }
+  .overall.degraded { background: #ef6c00; }
+  .overall.unknown { background: #616161; }
+  .toolbar { display: flex; gap: 10px; align-items: center; padding: 12px 20px 0; }
+  .toolbar button { padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  .toolbar span { color: #5f6b7a; font-size: 13px; }
+  .warn { margin: 12px 20px 0; padding: 10px 14px; background: #fff3cd; border: 1px solid #e0a800;
+          border-radius: 6px; color: #664d03; font-size: 13px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+         gap: 16px; padding: 16px 20px 28px; }
+  .card { background: #fff; border: 1px solid #dfe3e8; border-left: 6px solid #9e9e9e;
+          border-radius: 8px; padding: 14px 16px; }
+  .card.up { border-left-color: #2e7d32; }
+  .card.down { border-left-color: #c62828; }
+  .card.degraded { border-left-color: #ef6c00; }
+  .card.planned { border-left-color: #9e9e9e; opacity: 0.85; }
+  .card h2 { margin: 0 0 2px; font-size: 17px; }
+  .pill { float: right; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+          font-weight: 700; color: #fff; background: #616161; }
+  .pill.up { background: #2e7d32; } .pill.down { background: #c62828; }
+  .pill.degraded { background: #ef6c00; } .pill.planned { background: #9e9e9e; }
+  .sub { color: #5f6b7a; font-size: 13px; margin: 2px 0; }
+  .detail { font-size: 14px; margin: 8px 0 2px; }
+  .detail b { font-weight: 700; }
+  .meta { color: #5f6b7a; font-size: 12px; margin: 2px 0; }
+  .meta a { color: #1565c0; word-break: break-all; }
+  .hc { margin-top: 10px; padding-top: 10px; border-top: 1px solid #e8ebef; }
+  .hc h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase;
+           letter-spacing: 0.05em; color: #5f6b7a; }
+  .hc ul { margin: 0; padding-left: 18px; font-size: 13px; }
+  .hc li { margin: 2px 0; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px;
+         border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+  .tag.live { background: #e8f5e9; color: #2e7d32; }
+  .tag.configured { background: #eceff1; color: #546e7a; }
+  .extra { font-size: 13px; margin: 6px 0 0; }
+  .extra .bad { color: #c62828; font-weight: 600; }
+  .extra .good { color: #2e7d32; }
+  pre.cmd { background: #263238; color: #eceff1; padding: 8px 10px; border-radius: 6px;
+            font-size: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+  .restart { margin-top: 10px; }
+  .restart button { padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  .restart button:disabled { cursor: wait; opacity: 0.6; }
+  .restart pre { background: #f1f3f5; padding: 8px 10px; border-radius: 6px;
+                 font-size: 12px; overflow-x: auto; white-space: pre-wrap; margin: 8px 0 0; }
+  .token-modal { position: fixed; inset: 0; background: rgba(28,35,51,0.55);
+                 display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .token-modal[hidden] { display: none; }
+  .token-box { background: #fff; border-radius: 8px; padding: 20px; width: min(420px, 92vw); }
+  .token-box h2 { margin: 0 0 8px; font-size: 17px; }
+  .token-box p { font-size: 13px; color: #5f6b7a; margin: 4px 0 12px; }
+  .token-box input { width: 100%; padding: 10px; font-size: 15px;
+                     border: 1px solid #b9c0cf; border-radius: 6px; }
+  .token-actions { display: flex; gap: 10px; margin-top: 12px; }
+  .token-actions button { padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  .note { font-size: 13px; color: #5f6b7a; margin-top: 8px; }
+  footer { padding: 0 20px 20px; color: #5f6b7a; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>KeepTheTunnelFlow</h1>
+  <p>Home Wi-Fi only — reachable from the phone at http://&lt;laptop-IP&gt;:8421. Restarts need the token (see AUTH.md).</p>
+  <span id="overall" class="overall">Checking…</span>
+</header>
+<div class="toolbar">
+  <button id="refreshBtn" type="button">↻ Refresh now</button>
+  <button id="forgetBtn" type="button">Forget restart token</button>
+  <span id="checkedAt"></span>
+  <span id="tokenState"></span>
+</div>
+<div id="tokenModal" class="token-modal" hidden>
+  <div class="token-box">
+    <h2>Restart token</h2>
+    <p id="tokenPromptText">Enter the restart token. It is stored only in this tab and forgotten when the tab closes.</p>
+    <input type="password" id="tokenInput" autocomplete="off" placeholder="Restart token">
+    <div class="token-actions">
+      <button id="tokenSave" type="button">Save &amp; restart</button>
+      <button id="tokenCancel" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+<div id="warnings"></div>
+<main id="cards"><p style="color:#5f6b7a">Checking tunnels…</p></main>
+<footer>KeepTheTunnelFlow is a local status board. It does not replace Mission Control,
+does not create tunnels, and never publishes anything. Restart buttons run only the
+commands listed for that entry in config.json.</footer>
+<script>
+const cardsEl = document.getElementById('cards');
+const overallEl = document.getElementById('overall');
+const checkedEl = document.getElementById('checkedAt');
+const warningsEl = document.getElementById('warnings');
+const refreshBtn = document.getElementById('refreshBtn');
+let refreshSeconds = 30;
+let timer = null;
+
+// Round 4 §4: restart auth from the page. The token is asked for with an
+// inline masked password field — NEVER window.prompt() (it echoes the
+// token in plaintext and cannot be masked). It is kept in sessionStorage
+// (dies with the tab) plus an in-memory mirror, sent only as an
+// Authorization: Bearer header on restart POSTs, and cleared + re-asked
+// once on a 401. Never localStorage, never baked into the page, never in
+// a URL, never written to the DOM or a log.
+const TOKEN_KEY = 'ktff-restart-token';
+let memToken = null;
+const tokenModal = document.getElementById('tokenModal');
+const tokenInput = document.getElementById('tokenInput');
+const tokenPromptText = document.getElementById('tokenPromptText');
+const tokenSave = document.getElementById('tokenSave');
+const tokenCancel = document.getElementById('tokenCancel');
+const tokenStateEl = document.getElementById('tokenState');
+
+function getToken() {
+  return memToken || sessionStorage.getItem(TOKEN_KEY);
+}
+function storeToken(token) {
+  memToken = token;
+  sessionStorage.setItem(TOKEN_KEY, token);
+  tokenStateEl.textContent = '';
+}
+function forgetToken() {
+  memToken = null;
+  sessionStorage.removeItem(TOKEN_KEY);
+}
+function askToken(note) {
+  // Show the inline masked password field; resolves to the trimmed token
+  // on Save/Enter, or null on Cancel/Escape.
+  return new Promise(resolve => {
+    tokenPromptText.textContent = note
+      || 'Enter the restart token. It is stored only in this tab and forgotten when the tab closes.';
+    tokenInput.value = '';
+    tokenModal.hidden = false;
+    tokenInput.focus();
+    const done = value => {
+      tokenModal.hidden = true;
+      tokenInput.value = ''; // never leave the token sitting in the DOM
+      tokenSave.onclick = tokenCancel.onclick = null;
+      tokenInput.onkeydown = null;
+      resolve(value);
+    };
+    tokenSave.onclick = () => done(tokenInput.value.trim() || null);
+    tokenCancel.onclick = () => done(null);
+    tokenInput.onkeydown = ev => {
+      if (ev.key === 'Enter') done(tokenInput.value.trim() || null);
+      if (ev.key === 'Escape') done(null);
+    };
+  });
+}
+function postRestart(id, token) {
+  return fetch('/api/restart/' + encodeURIComponent(id), {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + token }
+  });
+}
+async function doRestart(id, out, btn) {
+  btn.disabled = true;
+  if (out) out.innerHTML = '<pre>Running…</pre>';
+  try {
+    let token = getToken();
+    if (!token) {
+      token = await askToken();
+      if (!token) {
+        if (out) out.innerHTML = '<pre>Restart cancelled — no token entered.</pre>';
+        return;
+      }
+      storeToken(token);
+    }
+    // fetch() resolves on 401 — it does not reject — so check the status
+    // explicitly. A Bearer 401 does not trigger a browser login dialog.
+    let res = await postRestart(id, token);
+    if (res.status === 401) {
+      // Wrong or rotated token: clear it and re-prompt ONCE, then retry
+      // once. A second 401 is an error, never an infinite prompt loop.
+      forgetToken();
+      token = await askToken('That token was rejected — it may have been rotated. Enter the current restart token.');
+      if (!token) {
+        if (out) out.innerHTML = '<pre>Restart cancelled — no token entered.</pre>';
+        return;
+      }
+      storeToken(token);
+      res = await postRestart(id, token);
+    }
+    if (res.status === 401) {
+      if (out) out.innerHTML = '<pre>Still unauthorized — check the token and retry.</pre>';
+      return;
+    }
+    const data = await res.json();
+    const text = (data.steps || []).map(s =>
+      '$ ' + s.command + '\n(exit ' + s.exit_code + ')\n' + (s.output || '')).join('\n')
+      || (data.error || JSON.stringify(data));
+    if (out) out.innerHTML = '<pre>' + esc(text) + '</pre>';
+  } catch (err) {
+    if (out) out.innerHTML = '<pre>Restart failed: ' + esc(err.message) + '</pre>';
+  } finally {
+    btn.disabled = false;
+    load();
+  }
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function pillText(status) {
+  return {up:'UP', down:'DOWN', degraded:'DEGRADED', unknown:'UNKNOWN', planned:'PLANNED'}[status] || status;
+}
+function ago(stamp) {
+  const t = new Date(stamp.replace(' ', 'T')).getTime();
+  if (isNaN(t)) return '';
+  const s = Math.max(0, Math.round((Date.now() - t) / 1000));
+  return s < 5 ? 'just now' : s < 60 ? s + 's ago' : Math.round(s / 60) + 'm ago';
+}
+
+function render(data) {
+  const live = data.entries.filter(e => e.status !== 'planned');
+  const down = live.filter(e => e.status === 'down').length;
+  const degraded = live.filter(e => e.status === 'degraded').length;
+  const unknown = live.filter(e => e.status === 'unknown').length;
+  overallEl.className = 'overall ' + data.overall;
+  overallEl.textContent = data.overall === 'all_up' ? '● All systems go'
+    : data.overall === 'down' ? '● ' + down + ' down' + (degraded ? ' · ' + degraded + ' degraded' : '')
+    : data.overall === 'degraded' ? '● ' + degraded + ' degraded'
+    : '● Status unknown' + (unknown ? ' (' + unknown + ')' : '');
+  checkedEl.textContent = 'Checked ' + (data.checked_at || '') + ' (' + ago(data.checked_at) + ')';
+  refreshSeconds = data.refresh_seconds || 30;
+
+  warningsEl.innerHTML = (data.config_warnings || []).map(w =>
+    '<div class="warn">Config warning: ' + esc(w) + ' — fix config.json and restart the server.</div>').join('');
+
+  cardsEl.innerHTML = data.entries.map(e => {
+    const ms = e.latency_ms == null ? '' : ' · ' + e.latency_ms + ' ms';
+    const pub = e.public_url
+      ? '<div class="meta">Public: <a href="' + esc(e.public_url) + '" target="_blank" rel="noreferrer">' + esc(e.public_url) + '</a></div>'
+      : '<div class="meta">Public: — (local only)</div>';
+    const share = e.share ? '<div class="meta">Share: ' + esc(e.share) + '</div>' : '';
+    const extras = (e.extra_checks || []).map(x =>
+      '<div class="extra"><span class="' + (x.status === 'up' ? 'good' : 'bad') + '">'
+      + (x.status === 'up' ? '●' : '●') + '</span> ' + esc(x.label) + ' — ' + esc(x.detail) + '</div>').join('');
+    const clients = e.clients || {source: 'configured', list: []};
+    let clientHtml = '';
+    if (clients.source === 'live') {
+      const n = clients.sessions, lim = clients.limit;
+      clientHtml = '<div class="hc"><h3>Host &amp; clients</h3><ul>'
+        + '<li>Host: ' + esc(e.host) + ' · ' + esc(e.local) + '</li>'
+        + '<li>Clients <span class="tag live">LIVE</span> '
+        + esc(n) + ' active session(s)' + (lim != null ? ' / limit ' + esc(lim) : '') + '</li>'
+        + clients.list.map(c => '<li>' + esc(c.name) + ' — ' + esc(c.note || '') + '</li>').join('')
+        + '</ul></div>';
+    } else {
+      clientHtml = '<div class="hc"><h3>Host &amp; clients</h3><ul>'
+        + '<li>Host: ' + esc(e.host) + ' · ' + esc(e.local) + '</li>'
+        + clients.list.map(c => '<li>' + esc(c.name) + ' — ' + esc(c.note || '')
+          + '<span class="tag configured">CONFIGURED</span></li>').join('')
+        + (clients.list.length === 0 ? '<li>No clients listed in config.json.</li>' : '')
+        + '</ul></div>';
+    }
+    // Round 3 §4.4: the status payload no longer echoes the restart
+    // command list — only a restartable flag. The button still appears exactly where a
+    // restart command exists in config.json; the commands themselves stay
+    // on the laptop and are never sent to the browser.
+    const restart = (e.planned || !e.restartable) ? ''
+      : '<div class="restart"><button type="button" data-restart="' + esc(e.id) + '">'
+        + esc(e.restart_label || 'Restart') + '</button>'
+        + '<div class="restart-out" id="out-' + esc(e.id) + '"></div></div>';
+    const note = e.restart_note ? '<div class="note">' + esc(e.restart_note) + '</div>' : '';
+    const notes = e.notes ? '<div class="note">' + esc(e.notes) + '</div>' : '';
+    return '<section class="card ' + esc(e.status) + '">'
+      + '<span class="pill ' + esc(e.status) + '">' + pillText(e.status) + '</span>'
+      + '<h2>' + esc(e.name) + '</h2>'
+      + '<div class="sub">' + esc(e.host) + ' · ' + esc(e.local) + '</div>'
+      + '<div class="detail"><b>' + esc(e.detail) + '</b>' + esc(ms) + '</div>'
+      + '<div class="meta">Checked ' + esc(e.checked_at) + ' (' + ago(e.checked_at) + ')</div>'
+      + pub + share + extras + clientHtml + restart + note + notes
+      + '</section>';
+  }).join('');
+
+  cardsEl.querySelectorAll('[data-restart]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-restart');
+      doRestart(id, document.getElementById('out-' + id), btn);
+    });
+  });
+}
+
+async function load() {
+  try {
+    const res = await fetch('/api/status');
+    const data = await res.json();
+    render(data);
+  } catch (err) {
+    overallEl.className = 'overall down';
+    overallEl.textContent = '● Cannot reach the server';
+    checkedEl.textContent = err.message;
+  }
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(load, refreshSeconds * 1000);
+}
+refreshBtn.addEventListener('click', load);
+document.getElementById('forgetBtn').addEventListener('click', () => {
+  forgetToken();
+  tokenStateEl.textContent = 'Restart token forgotten — you will be asked again on the next restart.';
+});
+load();
+</script>
+</body>
+</html>
